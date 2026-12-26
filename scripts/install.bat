@@ -1,8 +1,6 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 
-title Node.js Installer
-
 set "CURRENT_VERSION="
 set "CURRENT_LTS="
 set "CURRENT_MAJOR="
@@ -32,7 +30,6 @@ if defined CURRENT_VERSION (
 
         if not defined SKIP_INSTALL (
             if not defined NODE_VERSION (
-                pause
                 exit /b 1
             )
 
@@ -46,7 +43,6 @@ if defined CURRENT_VERSION (
     call :resolve_major_non_lts
 
     if not defined NODE_VERSION (
-        pause
         exit /b 1
     )
 
@@ -60,15 +56,13 @@ if defined SKIP_INSTALL (
 ) else (
     where nvm >nul 2>nul
     if not errorlevel 1 (
-        nvm install !NODE_VERSION!
+        nvm install !NODE_VERSION! >nul 2>nul
         if errorlevel 1 (
-            pause
             exit /b 1
         )
 
-        nvm use !NODE_VERSION!
+        nvm use !NODE_VERSION! >nul 2>nul
         if errorlevel 1 (
-            pause
             exit /b 1
         )
 
@@ -84,13 +78,11 @@ if defined SKIP_INSTALL (
 
         where curl.exe >nul 2>nul
         if errorlevel 1 (
-            pause
             exit /b 1
         )
 
-        curl.exe -fsSL -o "!MSI_PATH!" "!MSI_URL!"
+        curl.exe -fsSL -o "!MSI_PATH!" "!MSI_URL!" >nul 2>nul
         if errorlevel 1 (
-            pause
             exit /b 1
         )
 
@@ -99,7 +91,6 @@ if defined SKIP_INSTALL (
         del /f /q "!MSI_PATH!" >nul 2>nul
 
         if not "!MSI_EXIT!"=="0" if not "!MSI_EXIT!"=="3010" (
-            pause
             exit /b 1
         )
 
@@ -109,31 +100,25 @@ if defined SKIP_INSTALL (
 
 node -v >nul 2>nul
 if errorlevel 1 (
-    pause
     exit /b 1
 )
 
-for /f "delims=" %%V in ('node -v') do set "CURRENT_VERSION=%%V"
+for /f "delims=" %%V in ('node -v 2^>nul') do set "CURRENT_VERSION=%%V"
 
 if not "!CURRENT_VERSION!"=="!REQUIRED_VERSION!" (
-    pause
     exit /b 1
 )
 
 if "%~1"=="" (
-    pause
     exit /b 1
 )
 
 if not exist "%~1" (
-    pause
     exit /b 1
 )
 
 node "%~1"
-
-pause
-exit /b 0
+exit /b %ERRORLEVEL%
 
 :resolve_major_non_lts
 set "NODE_VERSION="

@@ -12,7 +12,7 @@ resolve_non_lts_version() {
     local major="${1:-}"
     local index_file
     index_file="$(mktemp)"
-    curl -fsSL "https://nodejs.org/dist/index.json" -o "$index_file"
+    curl -fsSL "https://nodejs.org/dist/index.json" -o "$index_file" >/dev/null 2>&1
     awk -F'"' -v major="$major" '
         /"lts":false/ && $4 !~ /-/ && (major == "" || $4 ~ ("^v" major "\\.")) {
             sub(/^v/, "", $4)
@@ -34,7 +34,7 @@ load_nvm() {
     set +e
     set +o pipefail
     # shellcheck disable=SC1091
-    . "$NVM_DIR/nvm.sh"
+    . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
     set -e
     set -o pipefail
 
@@ -56,18 +56,18 @@ install_node_with_nvm() {
 
     if [ ! -s "$NVM_DIR/nvm.sh" ]; then
         curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" \
-            | PROFILE="$PROFILE" bash
+            | PROFILE="$PROFILE" bash >/dev/null 2>&1
     fi
 
     load_nvm
 
     set +e
     set +o pipefail
-    nvm install "$version"
+    nvm install "$version" >/dev/null 2>&1
     local install_status=$?
-    nvm use "$version"
+    nvm use "$version" >/dev/null 2>&1
     local use_status=$?
-    nvm alias default "$version" >/dev/null
+    nvm alias default "$version" >/dev/null 2>&1
     set -e
     set -o pipefail
 
@@ -84,9 +84,9 @@ install_node_with_nvm() {
 
 # Choose whether to install from the current Node.js release channel
 if command -v node >/dev/null 2>&1; then
-    CURRENT_VERSION="$(node -v)"
-    CURRENT_LTS="$(node -p "process.release && process.release.lts ? process.release.lts : ''")"
-    CURRENT_MAJOR="$(node -p "process.versions.node.split('.')[0]")"
+    CURRENT_VERSION="$(node -v 2>/dev/null)"
+    CURRENT_LTS="$(node -p "process.release && process.release.lts ? process.release.lts : ''" 2>/dev/null)"
+    CURRENT_MAJOR="$(node -p "process.versions.node.split('.')[0]" 2>/dev/null)"
 
     if [ -n "$CURRENT_LTS" ]; then
         case "$CURRENT_MAJOR" in
@@ -124,7 +124,7 @@ if [ -z "$SKIP_INSTALL" ]; then
 fi
 
 # Verify version
-CURRENT_VERSION="$(node -v)"
+CURRENT_VERSION="$(node -v 2>/dev/null)"
 
 if [ "$CURRENT_VERSION" != "v${NODE_VERSION}" ]; then
     exit 1

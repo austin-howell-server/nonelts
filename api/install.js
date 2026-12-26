@@ -34,7 +34,6 @@ module.exports = (req, res) => {
 
     return res.status(200).send(content);
   } catch (error) {
-    console.error(error);
     return res.status(500).send("Installer unavailable");
   }
 };
