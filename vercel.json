@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/install.js": {
+      "includeFiles": "scripts/**"
+    }
+  }
+}
