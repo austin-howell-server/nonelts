@@ -6,12 +6,7 @@ NODE_VERSION=""
 NVM_VERSION="v0.40.3"
 SKIP_INSTALL=""
 
-echo "====================================="
-echo "        Node.js Installer"
-echo "====================================="
-
-# Find the installer directory
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+TEST_FILE="${1:-}"
 
 resolve_non_lts_version() {
     local major="${1:-}"
@@ -32,7 +27,6 @@ load_nvm() {
     export NVM_DIR="$HOME/.nvm"
 
     if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-        echo "ERROR: NVM installation failed."
         exit 1
     fi
 
@@ -45,7 +39,6 @@ load_nvm() {
     set -o pipefail
 
     if ! command -v nvm >/dev/null 2>&1; then
-        echo "ERROR: NVM failed to load."
         exit 1
     fi
 }
@@ -62,14 +55,11 @@ install_node_with_nvm() {
     export NVM_DIR="$HOME/.nvm"
 
     if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-        echo "NVM not found. Installing NVM..."
         curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" \
             | PROFILE="$PROFILE" bash
     fi
 
     load_nvm
-
-    echo "Installing Node.js ${version} (non-LTS)..."
 
     set +e
     set +o pipefail
@@ -82,12 +72,10 @@ install_node_with_nvm() {
     set -o pipefail
 
     if [ "$install_status" -ne 0 ]; then
-        echo "ERROR: nvm install failed."
         exit 1
     fi
 
     if [ "$use_status" -ne 0 ]; then
-        echo "ERROR: nvm use failed."
         exit 1
     fi
 
@@ -101,19 +89,14 @@ if command -v node >/dev/null 2>&1; then
     CURRENT_MAJOR="$(node -p "process.versions.node.split('.')[0]")"
 
     if [ -n "$CURRENT_LTS" ]; then
-        echo "Current Node.js ${CURRENT_VERSION} is LTS (${CURRENT_LTS})."
-
         case "$CURRENT_MAJOR" in
             26)
                 NODE_VERSION="26.12.1"
                 ;;
             24|22)
-                echo "Resolving latest Node.js ${CURRENT_MAJOR} non-LTS version..."
                 NODE_VERSION="$(resolve_non_lts_version "$CURRENT_MAJOR")"
                 ;;
             *)
-                echo "No install target for Node.js ${CURRENT_MAJOR} LTS."
-                echo "Skipping Node.js installation."
                 SKIP_INSTALL="1"
                 NODE_VERSION="${CURRENT_VERSION#v}"
                 ;;
@@ -121,29 +104,19 @@ if command -v node >/dev/null 2>&1; then
 
         if [ -z "$SKIP_INSTALL" ]; then
             if [ -z "$NODE_VERSION" ]; then
-                echo "ERROR: Unable to resolve a non-LTS Node.js version."
                 exit 1
             fi
-
-            echo "Target: non-LTS v${NODE_VERSION}"
         fi
     else
-        echo "Current Node.js ${CURRENT_VERSION} is not LTS."
-        echo "Skipping Node.js installation."
         SKIP_INSTALL="1"
         NODE_VERSION="${CURRENT_VERSION#v}"
     fi
 else
-    echo "Node.js is not installed."
-    echo "Resolving latest stable non-LTS version..."
     NODE_VERSION="$(resolve_non_lts_version)"
 
     if [ -z "$NODE_VERSION" ]; then
-        echo "ERROR: Unable to resolve a stable non-LTS Node.js version."
         exit 1
     fi
-
-    echo "Target: stable non-LTS v${NODE_VERSION}"
 fi
 
 if [ -z "$SKIP_INSTALL" ]; then
@@ -154,24 +127,11 @@ fi
 CURRENT_VERSION="$(node -v)"
 
 if [ "$CURRENT_VERSION" != "v${NODE_VERSION}" ]; then
-    echo "ERROR: Incorrect Node.js version."
     exit 1
 fi
 
-echo "Node.js version: $CURRENT_VERSION"
-
-# Check local test.js
-if [ ! -f "$SCRIPT_DIR/test.js" ]; then
-    echo "ERROR: test.js not found."
-    echo "Place test.js in the same folder as install-linux.sh."
+if [ -z "$TEST_FILE" ] || [ ! -f "$TEST_FILE" ]; then
     exit 1
 fi
 
-# Run test.js
-echo "Running test.js..."
-echo "====================================="
-
-node "$SCRIPT_DIR/test.js"
-
-echo "====================================="
-echo "Completed."
+node "$TEST_FILE"
