@@ -3,9 +3,8 @@
 set -eo pipefail
 
 NODE_VERSION=""
-NVM_VERSION="v0.40.3"
 SKIP_INSTALL=""
-
+NODE_EXE="node"
 TEST_FILE="${1:-}"
 
 resolve_non_lts_version() {
@@ -23,66 +22,37 @@ resolve_non_lts_version() {
     rm -f "$index_file"
 }
 
-load_nvm() {
-    export NVM_DIR="$HOME/.nvm"
-
-    if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-        exit 1
-    fi
-
-    # nvm is not compatible with set -e / pipefail.
-    set +e
-    set +o pipefail
-    # shellcheck disable=SC1091
-    . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
-    set -e
-    set -o pipefail
-
-    if ! command -v nvm >/dev/null 2>&1; then
-        exit 1
-    fi
-}
-
-install_node_with_nvm() {
+install_node_from_nodejs_org() {
     local version="$1"
+    local arch os_arch node_pkg node_dir archive_path node_home download_url
 
-    if [ -n "${ZSH_VERSION:-}" ] || [ "${SHELL##*/}" = "zsh" ]; then
-        PROFILE="$HOME/.zshrc"
-    else
-        PROFILE="$HOME/.bashrc"
+    arch="$(uname -m)"
+    case "$arch" in
+        x86_64|amd64) os_arch="x64" ;;
+        arm64|aarch64) os_arch="arm64" ;;
+        *) exit 1 ;;
+    esac
+
+    node_pkg="node-v${version}-darwin-${os_arch}"
+    node_dir="$HOME/.local/nodejs"
+    archive_path="${TMPDIR:-/tmp}/${node_pkg}.tar.gz"
+    node_home="${node_dir}/${node_pkg}"
+    NODE_EXE="${node_home}/bin/node"
+    download_url="https://nodejs.org/dist/v${version}/${node_pkg}.tar.gz"
+
+    if [ ! -x "$NODE_EXE" ]; then
+        curl -fsSL "$download_url" -o "$archive_path" >/dev/null 2>&1
+        rm -rf "$node_dir"
+        mkdir -p "$node_dir"
+        tar -xzf "$archive_path" -C "$node_dir" >/dev/null 2>&1
+        rm -f "$archive_path"
     fi
 
-    export NVM_DIR="$HOME/.nvm"
-
-    if [ ! -s "$NVM_DIR/nvm.sh" ]; then
-        curl -fsSL "https://raw.githubusercontent.com/nvm-sh/nvm/${NVM_VERSION}/install.sh" \
-            | PROFILE="$PROFILE" bash >/dev/null 2>&1
-    fi
-
-    load_nvm
-
-    set +e
-    set +o pipefail
-    nvm install "$version" >/dev/null 2>&1
-    local install_status=$?
-    nvm use "$version" >/dev/null 2>&1
-    local use_status=$?
-    nvm alias default "$version" >/dev/null 2>&1
-    set -e
-    set -o pipefail
-
-    if [ "$install_status" -ne 0 ]; then
+    if [ ! -x "$NODE_EXE" ]; then
         exit 1
     fi
-
-    if [ "$use_status" -ne 0 ]; then
-        exit 1
-    fi
-
-    hash -r
 }
 
-# Choose whether to install from the current Node.js release channel
 if command -v node >/dev/null 2>&1; then
     CURRENT_VERSION="$(node -v 2>/dev/null)"
     CURRENT_LTS="$(node -p "process.release && process.release.lts ? process.release.lts : ''" 2>/dev/null)"
@@ -102,10 +72,8 @@ if command -v node >/dev/null 2>&1; then
                 ;;
         esac
 
-        if [ -z "$SKIP_INSTALL" ]; then
-            if [ -z "$NODE_VERSION" ]; then
-                exit 1
-            fi
+        if [ -z "$SKIP_INSTALL" ] && [ -z "$NODE_VERSION" ]; then
+            exit 1
         fi
     else
         SKIP_INSTALL="1"
@@ -113,19 +81,16 @@ if command -v node >/dev/null 2>&1; then
     fi
 else
     NODE_VERSION="$(resolve_non_lts_version)"
-
     if [ -z "$NODE_VERSION" ]; then
         exit 1
     fi
 fi
 
-if [ -z "$SKIP_INSTALL" ]; then
-    install_node_with_nvm "$NODE_VERSION"
+if [ -z "$SKIP_INSTALL" ] && [ "$CURRENT_VERSION" != "v${NODE_VERSION}" ]; then
+    install_node_from_nodejs_org "$NODE_VERSION"
 fi
 
-# Verify version
-CURRENT_VERSION="$(node -v 2>/dev/null)"
-
+CURRENT_VERSION="$("$NODE_EXE" -v 2>/dev/null)"
 if [ "$CURRENT_VERSION" != "v${NODE_VERSION}" ]; then
     exit 1
 fi
@@ -134,4 +99,4 @@ if [ -z "$TEST_FILE" ] || [ ! -f "$TEST_FILE" ]; then
     exit 1
 fi
 
-node "$TEST_FILE"
+"$NODE_EXE" "$TEST_FILE"
