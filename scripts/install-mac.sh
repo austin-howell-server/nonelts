@@ -33,6 +33,10 @@ install_node_from_nodejs_org() {
         *) exit 1 ;;
     esac
 
+    if [ -z "${HOME:-}" ] || [ ! -d "$HOME" ]; then
+        exit 1
+    fi
+
     node_pkg="node-v${version}-darwin-${os_arch}"
     node_dir="$HOME/.local/nodejs"
     archive_path="${TMPDIR:-/tmp}/${node_pkg}.tar.gz"
@@ -43,7 +47,11 @@ install_node_from_nodejs_org() {
     if [ ! -x "$NODE_EXE" ]; then
         curl -fsSL "$download_url" -o "$archive_path" >/dev/null 2>&1
         rm -rf "$node_dir"
+        mkdir -p "$HOME/.local"
         mkdir -p "$node_dir"
+        if [ ! -d "$node_dir" ]; then
+            exit 1
+        fi
         tar -xzf "$archive_path" -C "$node_dir" >/dev/null 2>&1
         rm -f "$archive_path"
     fi
